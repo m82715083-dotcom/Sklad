@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Склад</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:16px}
+    .card{background:#1b1f27;border:1px solid #2e3542;border-radius:12px;padding:14px;margin-bottom:14px}
+    input,select,button{padding:8px 10px;border-radius:8px;border:1px solid #3c4557;background:#111;color:#fff;margin:4px 2px}
+    button{cursor:pointer;background:#2563eb;border-color:#3b82f6}
+    .ok{background:#16a34a}.warn{background:#d97706}.del{background:#dc2626}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{border-bottom:1px solid #2b3240;padding:8px 4px;text-align:left}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h3>Приход / товар</h3>
+    <input id="n" placeholder="Название товара" />
+    <input id="q" type="number" value="10" style="width:80px" />
+    <button onclick="addStock()">+ Приход</button>
+    <table><thead><tr><th>Товар</th><th>Остаток</th></tr></thead><tbody id="stock"></tbody></table>
+  </div>
+
+  <div class="card">
+    <h3>Новая заявка (списывает сразу)</h3>
+    <input id="c" placeholder="Клиент" />
+    <select id="sel"></select>
+    <input id="oq" type="number" value="1" min="1" style="width:70px" />
+    <button class="ok" onclick="makeOrder()">Провести заявку</button>
+  </div>
+
+  <div class="card">
+    <h3>Журнал заявок</h3>
+    <table><thead><tr><th>№</th><th>Клиент</th><th>Состав</th><th>Статус</th><th></th></tr></thead><tbody id="orders"></tbody></table>
+  </div>
+
+<script>
+const K='sklad_simple_v1';
+let db=JSON.parse(localStorage.getItem(K)||'{"next":1,"items":[],"orders":[]}');
+const save=()=>localStorage.setItem(K,JSON.stringify(db));
+
+function addStock(){
+  const name=n.value.trim(), qty=+q.value;
+  if(!name||qty<0)return;
+  const it=db.items.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(it) it.qty+=qty; else db.items.push({id:Date.now()+Math.random(),name,qty});
+  n.value=''; save(); render();
+}
+
+function makeOrder(){
+  const id=sel.value, qty=+oq.value;
+  const it=db.items.find(x=>String(x.id)===String(id));
+  if(!it||qty<=0)return;
+  if(it.qty<qty)return alert('Не хватает на складе: '+it.qty);
+  it.qty-=qty;
+  db.orders.unshift({id:db.next++,client:c.value.trim()||'Без имени',itemId:it.id,name:it.name,qty,status:'ok'});
+  c.value=''; save(); render();
+}
+
+function cancelOrder(id){
+  const o=db.orders.find(x=>x.id===id);
+  if(!o||o.status!=='ok')return;
+  const it=db.items.find(x=>x.id===o.itemId);
+  if(it) it.qty+=o.qty;
+  o.status='cancel'; save(); render();
+}
+
+function render(){
+  stock.innerHTML=db.items.map(i=>`<tr><td>${i.name}</td><td><b>${i.qty}</b></td></tr>`).join('')||'<tr><td colspan=2>Пусто</td></tr>';
+  sel.innerHTML=db.items.map(i=>`<option value="${i.id}">${i.name} (${i.qty})</option>`).join('');
+  orders.innerHTML=db.orders.map(o=>`<tr><td>#${o.id}</td><td>${o.client}</td><td>${o.name} × ${o.qty}</td><td>${o.status==='ok'?'Списано':'Отменено'}</td><td>${o.status==='ok'?`<button class="warn" onclick="cancelOrder(${o.id})">Отменить</button>`:''}</td></tr>`).join('')||'<tr><td colspan=5>Заявок нет</td></tr>';
+}
+render();
+</script>
+</body>
+</html>
